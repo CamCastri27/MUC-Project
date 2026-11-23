@@ -1,87 +1,65 @@
 #include <comm/communciations.h>
 
-/*
-This is the implementation of the classes in communications.h. Please don't judge too harshly, this is my first actual C++ program where I didn't just write C style.
+volatile bool deviceConnected = false;
 
-*/
-bool deviceConnected = false;
-bool oldDeviceConnected = false;
 
 // CONNECTION CALLBACKS
 void MyServerCallbacks::onConnect(BLEServer* pServer){
     deviceConnected = true;
+    digitalWrite(22, LOW);
     Serial.println("Phone connected!");
 }
 
 void MyServerCallbacks::onDisconnect(BLEServer* pServer){
     deviceConnected = false;
-    Serial.println("Phone disconnected!");
+    digitalWrite(22, HIGH);
+    motors.freeze();
+    Serial.println("Phone disconnected, motors off, advertising again");
+    BLEDevice::startAdvertising();
 }
 
 
 // COMMAND CALLBACK
+
+// Runs every time the app sends a packet: 3 bytes = [motorIndex, on (0/1), intensity 0-100].
 void CommandCallbacks::onWrite(BLECharacteristic* pCharacteristic){
-    String command = pCharacteristic->getValue().c_str();
-    Serial.print("Command received: ");
-    Serial.println(command);
-    if (command == "START"){
-      // TODO: Start device operation
-      sendConfirmation("START_OK");
-
+    uint8_t *data = pCharacteristic->getData();
+    size_t len = pCharacteristic->getLength();
+    if (len != 3){
+      Serial.printf("Ignoring packet of length %u\n", (unsigned)len);
+      return;
     }
-    else if (command == "STOP"){
-      // TODO: Stop device operation
-      sendConfirmation("STOP_OK");
-
-    }
-    else {
-      sendConfirmation("UNKNOWN_COMMAND");
-    }
+    uint8_t idx = data[0];
+    bool on = data[1] != 0;
+    int intensity = data[2];
+    if (idx >= motors.motorCount()) return;
+    motors.setIntensity(idx, !on ? 0 : intensity);
+    Serial.printf("Motor %u: %s %d%% -> duty %d\n", idx, on ? "ON" : "OFF", intensity, motors.getIntensity(idx));
 }
 
 
-// SEND CONFIRMATION
-void sendConfirmation(String message) {
-  if (!deviceConnected) return;
-  pConfirmCharacteristic->setValue(message.c_str());
-  pConfirmCharacteristic->notify();
-}
 
 // INIT CONNECTION
 void initBLE(){
     BLEDevice::init(DEVICE_NAME);
-
     pServer = BLEDevice::createServer();
     pServer->setCallbacks(new MyServerCallbacks());
-    // make the bluetooth service
-    BLEService* pService = pServer->createService(SERVICE_UUID);
 
-    // The goal is to use 3 different characteristics to handle:
-    // - Commands
-    pCommandCharacteristic = pService->createCharacteristic(COMMAND_UUID, BLECharacteristic::PROPERTY_WRITE);
-    pCommandCharacteristic->setCallbacks(new CommandCallbacks());
-    // - Confirmation
-    pConfirmCharacteristic = pService->createCharacteristic(CONFIRM_UUID, BLECharacteristic::PROPERTY_NOTIFY);
-    pConfirmCharacteristic->addDescriptor(new BLE2902());
-    // - Battery Life
-    pBatteryCharacteristic = pService->createCharacteristic(BATTERY_UUID, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
-    pBatteryCharacteristic->addDescriptor(new BLE2902());
-    //      - provide initial battery information
-    uint8_t batteryData[2] = {
-        batteryStats.batteryLevel,
-        batteryStats.isCharging ? 1 : 0
-    };
-    pBatteryCharacteristic->setValue(batteryData, 2);
+    // make the bluetooth service
+    BLEService *service = pServer->createService(SERVICE_UUID);
+
+    // The goal is to use a characteristic to handle commands
+    BLECharacteristic *motorChar = service->createCharacteristic(MOTOR_CHAR_UUID, BLECharacteristic::PROPERTY_WRITE);
+    motorChar->setCallbacks(new CommandCallbacks());
 
     // Start the service
-    pService->start();
-    
+    service->start();
 
     // Finally, we can start BLE advertising
-    BLEAdvertising* pAdvertising = BLEDevice::getAdvertising();
-
-    pAdvertising->addServiceUUID(SERVICE_UUID);
-    pAdvertising->setScanResponse(true);
-
+    BLEAdvertising *adv = BLEDevice::getAdvertising();
+    adv->addServiceUUID(SERVICE_UUID);
+    adv->setScanResponse(true);
     BLEDevice::startAdvertising();
+    Serial.println("Advertising as " DEVICE_NAME);
+    digitalWrite(22, HIGH);
 }

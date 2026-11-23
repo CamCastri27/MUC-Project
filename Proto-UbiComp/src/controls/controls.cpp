@@ -16,8 +16,6 @@ Motor::Motor(uint8_t amount, uint8_t pin0 = 0, uint8_t pin1 = 0, uint8_t pin2 = 
         pins[i] = motorPins[i];
         initialized[i] = false;
     }
-
-    init();
 }
 
 void Motor::init(){
@@ -31,11 +29,30 @@ void Motor::init(){
 
 void Motor::setIntensity(int idx, uint8_t intensity){
     if (idx >= numMotors || !initialized[idx]) return;
-    ledcWrite(idx, map(intensity, 1, 100, 57, 120));  
+    values[idx] = intensity;
+    dutyChange = true;
+}
+
+void Motor::doIntensity(){
+    if (!dutyChange) return;
+    for (int i = 0; i < numMotors; i++){
+        if (initialized[i]){
+            ledcWrite(pins[i], values[i] == 0 ? 0 : map(values[i], 0, 100, MIN_DUTY, MAX_DUTY)); 
+            Serial.printf("Wrote to Motor %d value %d\n",pins[i], map(values[i], 0, 100, MIN_DUTY, MAX_DUTY));
+        } 
+    }
+   
+    dutyChange = false;   
+}
+
+uint8_t Motor::getIntensity(int idx){
+    if (idx >= 0 && idx < numMotors) return values[idx];
+    else return 255;
 }
 
 void Motor::freeze(){
     for (int i = 0; i < numMotors; i++){
-        if (initialized[i]) ledcWrite(pins[i], 0);
+        if (initialized[i]) values[i] = 0; // ledcWrite(pins[i], 0);
     }
+    dutyChange = true;
 }
