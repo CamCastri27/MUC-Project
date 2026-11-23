@@ -2,7 +2,7 @@
 
 A glove with a vibration motor on each finger, controlled from an Android app over Bluetooth.
 
-- **Firmware** (`Proto-UbiComp/`) runs on an ESP32-C6. It drives the 5 motors with PWM and receives commands over Bluetooth Low Energy (BLE).
+- **Firmware** (`Proto-UbiComp/`) runs on an ESP32. It drives the 5 motors with PWM and receives commands over Bluetooth Low Energy (BLE).
 - **Android app** (`android-app/`) shows a hand. Tap a finger to switch its motor on or off. Every motor runs at a fixed 35% strength. There are also **All On** / **All off** buttons, a **random patterns** mode that runs for 4 hours, and a display of the glove's battery level.
 
 Created by Jordan Smith, Howard Mak, Auska Wang, and Camilo Castrillon.
@@ -21,7 +21,7 @@ Created by Jordan Smith, Howard Mak, Auska Wang, and Camilo Castrillon.
 
 ```
 MUC-Project/
-├── Proto-UbiComp/                  ESP32-C6 firmware (PlatformIO project)
+├── Proto-UbiComp/                  ESP32 firmware (PlatformIO project)
 │   ├── platformio.ini              board + framework settings
 │   └── src/
 │       ├── main.cpp                startup + motor-control task
@@ -80,12 +80,12 @@ To close the emulator, close its window or run `adb emu kill`.
 
 ## Connect to the glove
 
-You need the glove (ESP32-C6 with motors), a USB cable, and a **real Android phone** running Android 8.0 or newer with Bluetooth. The emulator can't connect to the glove.
+You need the glove (ESP32 with motors), a USB cable, and a **real Android phone** running Android 8.0 or newer with Bluetooth. The emulator can't connect to the glove.
 
 ### 1. Flash the firmware
 
 1. Open `Proto-UbiComp/` in VS Code with the **PlatformIO** extension installed.
-2. Plug in the ESP32-C6 and click **Upload** (→ in the PlatformIO toolbar). From a terminal, you can instead run `pio run -t upload` inside `Proto-UbiComp/`.
+2. Plug in the ESP32 and click **Upload** (→ in the PlatformIO toolbar). From a terminal, you can instead run `pio run -t upload` inside `Proto-UbiComp/`.
 3. Open the **Serial Monitor** (plug icon, 115200 baud). You should see:
    ```
    Advertising as HapticGlove
@@ -160,7 +160,7 @@ The 4 hours, 1–5 motors, 5–10 seconds and the pause between patterns can all
 ## How it works
 
 ```
- Android app                      Bluetooth LE                    ESP32-C6 firmware
+ Android app                      Bluetooth LE                    ESP32 firmware
  tap finger on/off    ──►  text command per motor change   ──►  queue → motor PWM
  status line          ◄──  text reply ("START_OK", …)       ◄──  sendConfirmation()
  battery display      ◄──  2 bytes [level, charging]       ◄──  battery characteristic
@@ -189,7 +189,7 @@ The 4 hours, 1–5 motors, 5–10 seconds and the pause between patterns can all
 
 **Intensity to PWM:** the motors don't spin below a PWM value of about 57, so `Motor::setIntensity` in `controls.cpp` maps 1–100% to PWM 57–120.
 
-**Why PWM:** each motor draws about 85 mA, so the motors are switched through transistors. The ESP32-C6 has no DAC, so intensity is set with PWM.
+**Why PWM:** each motor draws about 85 mA, so the motors are switched through transistors. The ESP32 has no DAC, so intensity is set with PWM.
 
 **Sending:** the app sends only the motors that changed, and waits for each write to be acknowledged before sending the next one, so the Bluetooth link never backs up.
 
