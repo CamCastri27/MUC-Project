@@ -14,11 +14,11 @@ Created by Jordan Smith, Howard Mak, Auska Wang, and Camilo Castrillon
 */
 
 // We can pick the pins here:
-#define THUMB 4
-#define INDEX 19
-#define MIDDLE 23
-#define RING 18
-#define PINKY 17
+#define THUMB 18
+#define INDEX 23
+#define MIDDLE 17
+#define RING 16
+#define PINKY 4
 
 BLEServer* pServer = nullptr;
 BLECharacteristic* pCommandCharacteristic = nullptr;
@@ -26,7 +26,6 @@ BLECharacteristic* pCommandCharacteristic = nullptr;
 Motor motors(5, THUMB, INDEX, MIDDLE, RING, PINKY);
 
 void setup() {
-  // put your setup code here, to run once:
   Serial.begin(115200);
   pinMode(22, OUTPUT);
   motors.init();
